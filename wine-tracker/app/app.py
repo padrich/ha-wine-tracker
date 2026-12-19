@@ -15,6 +15,7 @@ from export_import import (
     WINE_COLUMNS, build_export_zip, export_filename,
     parse_import_file, match_wines, apply_import, ImportError as WineImportError,
 )
+import label_queue
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -772,6 +773,9 @@ def init_db():
             )
         """)
 
+        # ── label_jobs table (multi-photo AI queue) ───────────────────────
+        label_queue.create_table(db)
+
         # ── app_settings table (in-app AI settings) ───────────────────────
         db.execute("""
             CREATE TABLE IF NOT EXISTS app_settings (
@@ -1025,6 +1029,10 @@ def add():
     })
     db.commit()
     log_timeline(db, new_id, "added", int(request.form.get("quantity", 1)))
+    # Saved from a label queue job via the edit form: the job is done now.
+    label_job_id = request.form.get("label_job_id", "").strip()
+    if label_job_id.isdigit():
+        db.execute("DELETE FROM label_jobs WHERE id=?", (int(label_job_id),))
     db.commit()
     if is_ajax():
         return jsonify({"ok": True, "wine": wine_json(new_id), "stats": stats_json()})
@@ -1758,12 +1766,12 @@ _AI_PROVIDERS = {"anthropic", "ollama", *_AI_OPENAI_COMPAT}
 _AI_MAX_OUTPUT_TOKENS = 4096
 
 
-def _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type):
+def _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type, timeout=None):
     """Call the Anthropic API with chat-shaped messages and an optional image."""
     import anthropic
     api_key = opts.get("anthropic_api_key", "").strip()
     model = opts.get("anthropic_model", "claude-opus-4-8").strip() or "claude-opus-4-8"
-    client = anthropic.Anthropic(api_key=api_key)
+    client = anthropic.Anthropic(api_key=api_key, **({"timeout": timeout} if timeout else {}))
     if image_b64 and messages and messages[-1]["role"] == "user":
         last = messages[-1]
         messages = messages[:-1] + [{"role": "user", "content": [
@@ -1777,7 +1785,7 @@ def _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type):
     return "".join(block.text for block in message.content if block.type == "text")
 
 
-def _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type):
+def _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type, timeout=None):
     """Call a local Ollama API with chat-shaped messages and an optional image."""
     import requests as req
     host = opts.get("ollama_host", "http://localhost:11434").strip().rstrip("/")
@@ -1790,13 +1798,13 @@ def _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type):
     response = req.post(
         f"{host}/api/chat",
         json={"model": model, "messages": messages, "stream": False},
-        timeout=120,
+        timeout=timeout or 120,
     )
     response.raise_for_status()
     return response.json()["message"]["content"]
 
 
-def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type):
+def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type, timeout=None):
     """Call an OpenAI-compatible API, parameterized by _AI_OPENAI_COMPAT."""
     from openai import OpenAI
     cfg = _AI_OPENAI_COMPAT[provider]
@@ -1806,7 +1814,7 @@ def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, m
         base_url = opts.get(cfg["base_url_opt"], "").strip().rstrip("/")
     else:
         base_url = cfg["base_url"]
-    client = OpenAI(api_key=api_key, base_url=base_url)
+    client = OpenAI(api_key=api_key, base_url=base_url, **({"timeout": timeout} if timeout else {}))
     if image_b64 and messages and messages[-1]["role"] == "user":
         last = messages[-1]
         messages = messages[:-1] + [{"role": "user", "content": [
@@ -1823,21 +1831,25 @@ def _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, m
     return response.choices[0].message.content
 
 
-def _call_ai(provider, messages, system_prompt, opts, image_b64=None, media_type=None):
-    """Dispatch a chat-shaped request to the configured AI provider."""
+def _call_ai(provider, messages, system_prompt, opts, image_b64=None, media_type=None, timeout=None):
+    """Dispatch a chat-shaped request to the configured AI provider.
+
+    timeout (seconds) overrides the provider default; the label queue passes a
+    long one because CPU-only models take minutes per photo.
+    """
     if provider == "anthropic":
-        return _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type)
+        return _call_ai_anthropic(messages, system_prompt, opts, image_b64, media_type, timeout)
     if provider == "ollama":
-        return _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type)
+        return _call_ai_ollama(messages, system_prompt, opts, image_b64, media_type, timeout)
     if provider in _AI_OPENAI_COMPAT:
-        return _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type)
+        return _call_ai_openai_compat(provider, messages, system_prompt, opts, image_b64, media_type, timeout)
     raise ValueError(f"Unknown AI provider: {provider}")
 
 
-def _call_ai_single(provider, image_b64, media_type, prompt, opts):
+def _call_ai_single(provider, image_b64, media_type, prompt, opts, timeout=None):
     """One-shot analysis: a single user message, no system prompt."""
     return _call_ai(provider, [{"role": "user", "content": prompt}], None, opts,
-                    image_b64=image_b64, media_type=media_type)
+                    image_b64=image_b64, media_type=media_type, timeout=timeout)
 
 
 def _call_chat(provider, messages, system_prompt, opts, image_b64=None, media_type=None):
@@ -1924,6 +1936,162 @@ def analyze_wine():
         if "timeout" in error_msg.lower():
             return jsonify({"ok": False, "error": "timeout", "image_filename": image_filename}), 500
         return jsonify({"ok": False, "error": "api_error", "message": error_msg, "image_filename": image_filename}), 500
+
+
+# ── Label photo queue (several photos, analyzed one by one) ──────────────────
+# The browser only uploads; a single background worker (label_queue) calls the
+# AI with a long timeout, so slow CPU-only models no longer hit the browser's
+# request timeout. Results wait in label_jobs until the user accepts them.
+
+def _label_job_analyze(image_filename):
+    """Worker callback: analyze one queued photo with the queue timeout."""
+    opts = load_options()
+    if opts.get("ai_provider", "none").strip().lower() == "none" or not _is_ai_configured(opts):
+        raise RuntimeError("no_api_key")
+    image_b64, media_type = _load_image_b64(image_filename)
+    if not image_b64:
+        raise RuntimeError("image_missing")
+    return _analyze_wine_raw(opts, image_b64, media_type, {}, timeout=label_queue.QUEUE_AI_TIMEOUT)
+
+
+def _process_next_label_job():
+    return label_queue.process_next_job(DB_PATH, _label_job_analyze, WINE_TYPES)
+
+
+LABEL_WORKER = label_queue.LabelQueueWorker(_process_next_label_job)
+
+
+def start_label_worker():
+    """Requeue jobs interrupted by a restart and start the worker thread."""
+    with sqlite3.connect(DB_PATH) as db:
+        label_queue.reset_interrupted_jobs(db)
+    LABEL_WORKER.start()
+
+
+def _label_jobs_json(db):
+    rows = db.execute("SELECT * FROM label_jobs ORDER BY id").fetchall()
+    return [label_queue.job_to_dict(r) for r in rows]
+
+
+def _label_job_or_404(db, job_id):
+    row = db.execute("SELECT * FROM label_jobs WHERE id=?", (job_id,)).fetchone()
+    return label_queue.job_to_dict(row) if row else None
+
+
+def _label_job_wine_values(fields, image):
+    """Turn checked label fields into wine columns, like /add does for the form."""
+    def text(key):
+        return str(fields.get(key) or "").strip()
+
+    def number(key, cast):
+        try:
+            value = fields.get(key)
+            return cast(value) if value not in (None, "") else None
+        except (ValueError, TypeError):
+            return None
+
+    def as_json(key):
+        return json.dumps(fields[key]) if fields.get(key) else None
+
+    return {
+        "name": text("name"),
+        "producer": text("producer") or None,
+        "year": number("vintage", int),
+        "type": fields.get("wine_type") or None,
+        "region": text("region"),
+        "grape": text("grape") or None,
+        "quantity": 1,
+        "rating": 0,
+        "notes": text("notes"),
+        "image": image,
+        "added": str(date.today()),
+        "price": number("price", float),
+        "drink_from": number("drink_from", int),
+        "drink_until": number("drink_until", int),
+        "bottle_format": number("bottle_format", float) or 0.75,
+        "alcohol_pct": number("alcohol_pct", float),
+        "maturity_data": as_json("maturity_data"),
+        "taste_profile": as_json("taste_profile"),
+        "food_pairings": as_json("food_pairings"),
+    }
+
+
+@app.route("/api/label-jobs", methods=["GET", "POST"])
+def api_label_jobs():
+    """GET: all queue jobs. POST: upload one or more label photos as jobs."""
+    db = get_db()
+    if request.method == "GET":
+        return jsonify({"ok": True, "jobs": _label_jobs_json(db)})
+
+    opts = load_options()
+    if opts.get("ai_provider", "none").strip().lower() == "none" or not _is_ai_configured(opts):
+        return jsonify({"ok": False, "error": "no_api_key"}), 400
+    files = request.files.getlist("images") or request.files.getlist("image")
+    created = []
+    for file in files:
+        image = save_image(file)
+        if image:
+            created.append(label_queue.add_job(db, image))
+    if not created:
+        return jsonify({"ok": False, "error": "no_image"}), 400
+    db.commit()
+    LABEL_WORKER.wake()
+    return jsonify({"ok": True, "created": created, "jobs": _label_jobs_json(db)})
+
+
+@app.route("/api/label-jobs/<int:job_id>/accept", methods=["POST"])
+def api_label_job_accept(job_id):
+    """Save a checked job as a wine. Jobs with check warnings are refused:
+    they go through the edit form (Bearbeiten) instead."""
+    db = get_db()
+    job = _label_job_or_404(db, job_id)
+    if not job:
+        return jsonify({"ok": False, "error": "not_found"}), 404
+    if job["status"] != label_queue.STATUS_CHECKED or job["issues"]:
+        return jsonify({"ok": False, "error": "not_checked", "issues": job["issues"]}), 409
+    # Check again on accept: rules may be stricter than when the job ran.
+    fields, issues = label_queue.validate_label_fields(job["fields"], WINE_TYPES)
+    if issues:
+        return jsonify({"ok": False, "error": "not_checked", "issues": issues}), 409
+    new_id = insert_wine(db, _label_job_wine_values(fields, job["image"]))
+    log_timeline(db, new_id, "added", 1)
+    db.execute("DELETE FROM label_jobs WHERE id=?", (job_id,))
+    db.commit()
+    return jsonify({"ok": True, "wine": wine_json(new_id), "stats": stats_json()})
+
+
+@app.route("/api/label-jobs/<int:job_id>/retry", methods=["POST"])
+def api_label_job_retry(job_id):
+    """Put a failed job back into the queue with fresh attempts."""
+    db = get_db()
+    cur = db.execute(
+        "UPDATE label_jobs SET status=?, attempts=0, error=NULL, updated=? WHERE id=? AND status=?",
+        (label_queue.STATUS_QUEUED, datetime.now().isoformat(timespec="seconds"),
+         job_id, label_queue.STATUS_FAILED),
+    )
+    db.commit()
+    if not cur.rowcount:
+        return jsonify({"ok": False, "error": "not_found"}), 404
+    LABEL_WORKER.wake()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/label-jobs/<int:job_id>", methods=["DELETE"])
+def api_label_job_discard(job_id):
+    """Discard a job and its photo (unless a wine already uses the photo)."""
+    db = get_db()
+    job = _label_job_or_404(db, job_id)
+    if not job:
+        return jsonify({"ok": False, "error": "not_found"}), 404
+    db.execute("DELETE FROM label_jobs WHERE id=?", (job_id,))
+    db.commit()
+    image = safe_upload_ref(job["image"])
+    if image and not db.execute("SELECT 1 FROM wines WHERE image=?", (image,)).fetchone():
+        try:
+            os.remove(os.path.join(UPLOAD_DIR, image))
+        except OSError:
+            pass
+    return jsonify({"ok": True})
 
 
 # ── Vivino Wine Search ──────────────────────────────────────────────────────
@@ -2325,6 +2493,20 @@ def _analyze_wine_from_context(opts, image_b64, media_type, wine_context):
     Accepts image, text context, or both. Used by the /api/reanalyze-wine
     HTTP endpoint and by enrich_wine().
     """
+    fields = _analyze_wine_raw(opts, image_b64, media_type, wine_context)
+
+    if fields.get("wine_type") and fields["wine_type"] not in WINE_TYPES:
+        fields["wine_type"] = ""
+
+    return fields
+
+
+def _analyze_wine_raw(opts, image_b64, media_type, wine_context, timeout=None):
+    """Like _analyze_wine_from_context, but without cleaning wine_type.
+
+    The label queue checks the untouched answer itself (label_queue
+    .validate_label_fields), so an unknown wine type is reported, not hidden.
+    """
     context_parts = []
     if wine_context.get("name"):   context_parts.append(f"Name: {wine_context['name']}")
     if wine_context.get("year"):   context_parts.append(f"Vintage: {wine_context['year']}")
@@ -2351,7 +2533,7 @@ def _analyze_wine_from_context(opts, image_b64, media_type, wine_context):
     if provider not in _AI_PROVIDERS:
         raise ValueError("invalid_provider")
 
-    raw = _call_ai_single(provider, image_b64, media_type, prompt, opts).strip()
+    raw = _call_ai_single(provider, image_b64, media_type, prompt, opts, timeout=timeout).strip()
 
     if raw.startswith("```"):
         raw = raw.split("\n", 1)[-1]
@@ -2359,10 +2541,8 @@ def _analyze_wine_from_context(opts, image_b64, media_type, wine_context):
             raw = raw[:-3].strip()
 
     fields = json.loads(raw)
-
-    if fields.get("wine_type") and fields["wine_type"] not in WINE_TYPES:
-        fields["wine_type"] = ""
-
+    if not isinstance(fields, dict):
+        raise json.JSONDecodeError("AI answer is not a JSON object", raw, 0)
     return fields
 
 
@@ -3576,6 +3756,7 @@ def cleanup_orphan_uploads(max_age_hours=24):
             referenced |= {r[0] for r in db.execute(
                 "SELECT image_path FROM chat_messages WHERE image_path IS NOT NULL"
             )}
+            referenced |= {r[0] for r in db.execute("SELECT image FROM label_jobs")}
         cutoff = time.time() - max_age_hours * 3600
         removed = 0
         for name in os.listdir(UPLOAD_DIR):
@@ -3596,6 +3777,7 @@ if __name__ == "__main__":
     init_db()
     migrate_ha_ai_options()
     cleanup_orphan_uploads()
+    start_label_worker()
     # Production WSGI server: multi-threaded so long AI calls (up to 120s)
     # don't block other requests; single process keeps SQLite happy.
     serve(app, host="0.0.0.0", port=5050, threads=8)
