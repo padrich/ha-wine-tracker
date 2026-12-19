@@ -2,7 +2,7 @@
    Expects globals: t, ingress, currency, ai_enabled, auth_readonly,
                     wine_types, used_regions_list, used_grapes,
                     used_purchased_at, used_locations
-   Expects JS globals: INGRESS, T, CURRENCY, AUTH_READONLY (set before this include) #}
+   Expects JS globals: INGRESS, T, CURRENCY, hAUTH_READONLY (set before this include) #}
 
 <!-- ═══════════════ WINE MODAL (Add + Edit) ═══════════════ -->
 <div class="modal-overlay" id="wineModal">
@@ -67,7 +67,7 @@
       <div class="ai-upload-area" id="aiUploadArea">
         <i class="lucide lucide-camera"></i>
         <span>{{ t.ai_upload_btn }}</span>
-        <input type="file" accept="image/*" capture="environment" onchange="handleAiImage(this.files[0])">
+        <input type="file" accept="image/*" onchange="handleAiImage(this.files[0])">
       </div>
 
       <div class="ai-preview-wrap" id="aiPreviewWrap" style="display:none;">
