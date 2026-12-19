@@ -1159,6 +1159,43 @@ textarea { resize: vertical; min-height: 70px; font-family: inherit; }
   display: inline-flex; align-items: center;
   height: 38px; padding: 0 1.2rem; box-sizing: border-box; font-size: .9rem;
 }
+.ai-btn-row { flex-wrap: wrap; }
+
+/* ── Label Queue (several photos, analyzed in background) ──────────────────── */
+.source-option .source-queue-badge { font-size: .75rem; color: var(--gold); margin-top: .25rem; }
+.label-queue { margin-top: 1.5rem; text-align: left; }
+.label-queue h4 { font-size: 1rem; margin-bottom: .25rem; }
+.ai-step .label-queue-hint { font-size: .8rem; margin-bottom: .75rem; }
+.label-queue-status { font-size: .85rem; color: var(--muted); margin-bottom: .75rem; }
+.label-queue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
+.label-job {
+  display: flex; gap: .75rem; padding: .6rem; align-items: flex-start;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
+}
+.label-job-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; flex: 0 0 auto; }
+.label-job-body { flex: 1 1 auto; min-width: 0; }
+.label-job-title { font-weight: 600; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.label-job-meta { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; font-size: .78rem; color: var(--muted); margin-top: .2rem; }
+.label-job-badge {
+  padding: .05rem .5rem; border-radius: 999px; font-weight: 600;
+  border: 1px solid currentColor;
+}
+.label-job-queued .label-job-badge { color: var(--muted); }
+.label-job-running .label-job-badge,
+.label-job-done .label-job-badge { color: var(--gold); }
+.label-job-checked .label-job-badge { color: var(--success); }
+.label-job-checked_warnings .label-job-badge { color: var(--warning); }
+.label-job-failed .label-job-badge { color: var(--danger); }
+.label-job-issues { margin: .35rem 0 0; padding-left: 1.1rem; font-size: .8rem; color: var(--warning); }
+.label-job-error { margin-top: .35rem; font-size: .8rem; color: var(--danger); overflow-wrap: anywhere; }
+.label-job-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.label-job-actions .btn-cancel,
+.label-job-actions .btn-submit {
+  flex: 0 0 auto; width: auto; margin-top: 0;
+  height: 32px; padding: 0 .8rem; font-size: .8rem;
+}
+.label-job-actions .label-job-discard { color: var(--danger); }
+#wineForm .field-warning { border-color: var(--warning); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warning) 35%, transparent); }
 /* ── Vivino Search Panel ───────────────────────────────────────────────────── */
 .vivino-panel { padding: 1.25rem; }
 .vivino-panel h3 { text-align: center; font-size: 1.1rem; margin-bottom: .35rem; }

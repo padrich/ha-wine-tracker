@@ -38,6 +38,7 @@
           <div class="source-text">
             <div class="source-label">{{ t.ai_step_title }}</div>
             <div class="source-desc">{{ t.source_ai_desc }}</div>
+            <div class="source-queue-badge" id="labelQueueBadge" style="display:none;"></div>
           </div>
         </div>
         {% endif %}
@@ -67,7 +68,7 @@
       <div class="ai-upload-area" id="aiUploadArea">
         <i class="lucide lucide-camera"></i>
         <span>{{ t.ai_upload_btn }}</span>
-        <input type="file" accept="image/*" onchange="handleAiImage(this.files[0])">
+        <input type="file" accept="image/*" multiple onchange="handleAiFiles(this.files)">
       </div>
 
       <div class="ai-preview-wrap" id="aiPreviewWrap" style="display:none;">
@@ -84,8 +85,17 @@
         <div class="ai-btn-row">
           <button type="button" class="btn-cancel" onclick="aiRetry()">{{ t.ai_retry }}</button>
           <button type="button" class="btn-cancel" onclick="aiChangePhoto()">{{ t.ai_change_photo }}</button>
+          <button type="button" class="btn-cancel" onclick="aiQueueLastFile()">{{ t.label_queue_background }}</button>
           <button type="button" class="btn-submit" onclick="skipToManual()">{{ t.ai_skip }}</button>
         </div>
+      </div>
+
+      <!-- Label queue: several photos, analyzed one by one on the server -->
+      <div class="label-queue" id="labelQueue" style="display:none;">
+        <h4>{{ t.label_queue_title }}</h4>
+        <p class="label-queue-hint">{{ t.label_queue_hint }}</p>
+        <div class="label-queue-status" id="labelQueueStatus" style="display:none;"></div>
+        <ul class="label-queue-list" id="labelQueueList"></ul>
       </div>
     </div>
     {% endif %}
@@ -102,6 +112,7 @@
 
     <form method="post" id="wineForm" enctype="multipart/form-data">
       <input type="hidden" name="ai_image" id="aiImageField" value="">
+      <input type="hidden" name="label_job_id" id="labelJobIdField" value="">
       <input type="hidden" name="vivino_id" id="wine_vivino_id" value="">
       <input type="hidden" name="delete_image" id="deleteImageField" value="">
       <input type="hidden" name="maturity_data" id="wine_maturity_data" value="">
@@ -185,7 +196,9 @@ function openWineModal(id, wine) {
   var fileInput = preview.querySelector('input[type=file]');
   if (fileInput) fileInput.value = '';
   document.getElementById('aiImageField').value = '';
+  document.getElementById('labelJobIdField').value = '';
   document.getElementById('deleteImageField').value = '';
+  clearLabelFieldWarnings();
   _editWineId = isEdit ? id : null;
 
   // Fill fields (empty for add, data for edit)
@@ -257,6 +270,7 @@ function openWineModal(id, wine) {
   // Source step: show source selection for add mode (not edit)
   if (!isEdit) {
     showSourceStep();
+    if (AI_ENABLED) refreshLabelJobs();
   } else {
     showFormStep();
   }
@@ -322,6 +336,8 @@ function showAiPanel() {
     var aiFileInput = aiStep.querySelector('input[type=file]');
     if (aiFileInput) aiFileInput.value = '';
     _aiLastFile = null;
+    refreshLabelJobs();
+    startLabelPolling();
   }
   var submitBtn = document.getElementById('wineSubmitBtn');
   if (submitBtn) submitBtn.style.display = 'none';
@@ -638,6 +654,231 @@ function aiChangePhoto() {
   var aiFileInput = document.querySelector('#aiStep input[type=file]');
   if (aiFileInput) aiFileInput.value = '';
   _aiLastFile = null;
+}
+
+// ── Label Queue (several photos, analyzed one by one on the server) ─────────
+// One photo keeps the direct analysis above. Several photos are uploaded as
+// queue jobs; the server analyzes them in the background (no browser
+// timeout), checks each result, and nothing is saved until the user accepts.
+
+var LABEL_POLL_MS = 5000;
+var _labelPollTimer = null;
+var _labelJobs = [];
+var _labelUploading = false;
+var LABEL_FIELD_IDS = { name: 'wine_name', year: 'wine_year', type: 'wine_type', alcohol_pct: 'wine_alcohol_pct' };
+
+function handleAiFiles(files) {
+  if (!files || !files.length) return;
+  if (files.length === 1) { handleAiImage(files[0]); return; }
+  uploadLabelPhotos(Array.prototype.slice.call(files));
+}
+
+function aiQueueLastFile() {
+  if (!_aiLastFile) return;
+  var file = _aiLastFile;
+  aiChangePhoto();
+  uploadLabelPhotos([file]);
+}
+
+function _labelEl(tag, cls, text) {
+  var el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function _labelFetch(url, method) {
+  return fetch(INGRESS + url, {
+    method: method || 'GET',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+  }).then(function(r) { return r.json(); });
+}
+
+function uploadLabelPhotos(files) {
+  var status = document.getElementById('labelQueueStatus');
+  var done = 0, failed = 0;
+  _labelUploading = true;
+  document.getElementById('labelQueue').style.display = '';
+  function progress() {
+    status.style.display = '';
+    status.textContent = T.label_queue_uploading.replace('{done}', done).replace('{total}', files.length);
+  }
+  progress();
+  // One request per photo, one after another: small requests, and photos
+  // uploaded before an interruption are already safe in the queue.
+  var chain = Promise.resolve();
+  files.forEach(function(file) {
+    chain = chain.then(function() {
+      var fd = new FormData();
+      fd.append('images', file);
+      return fetch(INGRESS + '/api/label-jobs', {
+        method: 'POST', body: fd,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) { if (data.ok) renderLabelJobs(data.jobs); else failed++; })
+      .catch(function() { failed++; })
+      .then(function() { done++; progress(); });
+    });
+  });
+  chain.then(function() {
+    _labelUploading = false;
+    if (failed) {
+      status.textContent = T.label_queue_upload_failed + ' (' + failed + '/' + files.length + ')';
+    } else {
+      status.style.display = 'none';
+    }
+    var input = document.querySelector('#aiStep input[type=file]');
+    if (input) input.value = '';
+    refreshLabelJobs();
+    startLabelPolling();
+  });
+}
+
+function refreshLabelJobs() {
+  if (!document.getElementById('labelQueue')) return;
+  _labelFetch('/api/label-jobs')
+    .then(function(data) { if (data.ok) renderLabelJobs(data.jobs); })
+    .catch(function() {});
+}
+
+function _labelPanelVisible() {
+  var modal = document.getElementById('wineModal');
+  var aiStep = document.getElementById('aiStep');
+  return modal && modal.classList.contains('open') && aiStep && aiStep.style.display !== 'none';
+}
+
+function startLabelPolling() {
+  if (_labelPollTimer) return;
+  _labelPollTimer = setInterval(function() {
+    // Poll only while the queue is on screen; the server keeps working anyway.
+    if (!_labelPanelVisible()) { stopLabelPolling(); return; }
+    refreshLabelJobs();
+  }, LABEL_POLL_MS);
+}
+
+function stopLabelPolling() {
+  clearInterval(_labelPollTimer);
+  _labelPollTimer = null;
+}
+
+function labelIssueText(issue) {
+  var text = T['label_job_issue_' + issue.code] || issue.code;
+  return text.replace('{year}', new Date().getFullYear())
+             .replace('{value}', issue.value == null ? '' : issue.value);
+}
+
+function renderLabelJobs(jobs) {
+  var wrap = document.getElementById('labelQueue');
+  var list = document.getElementById('labelQueueList');
+  if (!wrap || !list) return;
+  _labelJobs = jobs || [];
+  wrap.style.display = (_labelJobs.length || _labelUploading) ? '' : 'none';
+  list.innerHTML = '';
+  _labelJobs.forEach(function(job) { list.appendChild(_labelJobItem(job)); });
+
+  var badge = document.getElementById('labelQueueBadge');
+  if (badge) {
+    badge.style.display = _labelJobs.length ? '' : 'none';
+    badge.textContent = T.label_queue_pending.replace('{count}', _labelJobs.length);
+  }
+}
+
+function _labelJobItem(job) {
+  var f = job.fields || {};
+  var li = _labelEl('li', 'label-job label-job-' + job.status);
+  var img = _labelEl('img', 'label-job-thumb');
+  img.src = INGRESS + '/uploads/' + job.image;
+  img.alt = '';
+  img.loading = 'lazy';
+  li.appendChild(img);
+
+  var body = _labelEl('div', 'label-job-body');
+  body.appendChild(_labelEl('div', 'label-job-title', f.name || T.label_job_unnamed));
+
+  var meta = _labelEl('div', 'label-job-meta');
+  meta.appendChild(_labelEl('span', 'label-job-badge', T['label_job_status_' + job.status] || job.status));
+  if (job.status === 'running' && job.attempts > 1) {
+    meta.appendChild(_labelEl('span', 'label-job-attempt',
+      T.label_job_attempt.replace('{n}', job.attempts).replace('{max}', job.max_attempts)));
+  }
+  var summary = [f.vintage, f.wine_type ? (T['wine_type_' + f.wine_type] || f.wine_type) : '', f.region]
+    .filter(function(v) { return v; }).join(' · ');
+  if (summary) meta.appendChild(_labelEl('span', 'label-job-summary', summary));
+  body.appendChild(meta);
+
+  if (job.issues && job.issues.length) {
+    var issues = _labelEl('ul', 'label-job-issues');
+    job.issues.forEach(function(issue) { issues.appendChild(_labelEl('li', '', labelIssueText(issue))); });
+    body.appendChild(issues);
+  }
+  if (job.error && (job.status === 'failed' || job.status === 'running')) {
+    body.appendChild(_labelEl('div', 'label-job-error', T.label_job_error.replace('{error}', job.error)));
+  }
+
+  var actions = _labelEl('div', 'label-job-actions');
+  function action(label, cls, fn) {
+    var b = _labelEl('button', cls, label);
+    b.type = 'button';
+    b.onclick = function() { fn(job); };
+    actions.appendChild(b);
+  }
+  if (job.status === 'checked') action(T.label_job_accept, 'btn-submit', acceptLabelJob);
+  if (job.status === 'checked' || job.status === 'checked_warnings') action(T.label_job_edit, 'btn-cancel', editLabelJob);
+  if (job.status === 'failed') action(T.ai_retry, 'btn-cancel', retryLabelJob);
+  action(T.label_job_discard, 'btn-cancel label-job-discard', discardLabelJob);
+  body.appendChild(actions);
+
+  li.appendChild(body);
+  return li;
+}
+
+function acceptLabelJob(job) {
+  _labelFetch('/api/label-jobs/' + job.id + '/accept', 'POST')
+    .then(function(data) {
+      if (!data.ok) { appToast(T.ai_error, 'error'); refreshLabelJobs(); return; }
+      appToast(T.label_job_saved);
+      if (typeof window._onWineSaved === 'function') window._onWineSaved(data);
+      refreshLabelJobs();
+    })
+    .catch(function() { appToast(T.ai_error, 'error'); });
+}
+
+function editLabelJob(job) {
+  // Review in the normal form; saving it (via /add) closes the job.
+  stopLabelPolling();
+  document.getElementById('labelJobIdField').value = job.id;
+  populateFormFromAi(job.fields || {}, job.image);
+  markLabelFieldWarnings(job.issues || []);
+}
+
+function retryLabelJob(job) {
+  _labelFetch('/api/label-jobs/' + job.id + '/retry', 'POST').then(refreshLabelJobs).catch(function() {});
+}
+
+function discardLabelJob(job) {
+  _labelFetch('/api/label-jobs/' + job.id, 'DELETE').then(refreshLabelJobs).catch(function() {});
+}
+
+function markLabelFieldWarnings(issues) {
+  issues.forEach(function(issue) {
+    var el = document.getElementById(LABEL_FIELD_IDS[issue.field]);
+    if (!el) return;
+    el.classList.add('field-warning');
+    el.title = labelIssueText(issue);
+    el.addEventListener('input', function clear() {
+      el.classList.remove('field-warning');
+      el.title = '';
+      el.removeEventListener('input', clear);
+    });
+  });
+}
+
+function clearLabelFieldWarnings() {
+  document.querySelectorAll('#wineForm .field-warning').forEach(function(el) {
+    el.classList.remove('field-warning');
+    el.title = '';
+  });
 }
 
 // ── Form Merge (reload mode) ────────────────────────────────────────────────
