@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.1
+
+- **Several label photos at once** - the AI recognition step now accepts multiple photos. They are analyzed one after another in a background queue on the server (long timeout for slow CPU-only models such as Ollama, two retries), so closing the browser no longer cancels them. Each result is checked automatically (name, vintage, wine type, alcohol) and is only saved after you accept it; results with warnings open in the form with the affected fields marked. A single photo still uses the direct analysis.
+
 ## 1.11.0
 
 - **Out-of-stock wines stay visible** - wines that drop to zero bottles no longer vanish from the cellar. They now show an "Empty" ribbon, and a new persistent "Show empty bottles" toggle in Settings remembers your choice across sessions (the existing quick-toggle in the filter bar still works as a temporary shortcut). Thanks @rogercrocha for the contribution.
