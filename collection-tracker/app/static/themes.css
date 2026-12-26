@@ -1,0 +1,160 @@
+/* Theme tokens, same values as wine-tracker/app/static/style.css (see DESIGN.md) */
+:root {
+  --bg: #1a0a0f;
+  --surface: #2a1520;
+
+  --border: #5a2a3a;
+  --accent: #c0392b;
+  --accent2: #8b1a2a;
+  --gold: #d4a843;
+  --text: #f0e0e5;
+  --muted: #9b7b83;
+  --empty: #3a2a30;
+  --radius: 12px;
+  --shadow: 0 4px 24px rgba(0,0,0,.5);
+  --danger: #e74c3c;
+  --success: #27ae60;
+  --warning: #e67e22;
+  --on-accent: #ffffff;
+  --on-danger: #ffffff;
+  --danger-fill: #c0392b;
+  --danger-fill-hover: #a93226;
+  --overlay: rgba(0,0,0,.75);
+  --overlay-strong: rgba(0,0,0,.92);
+  --overlay-soft: rgba(0,0,0,.6);
+}
+html.light {
+  --bg: #f5f0eb;
+  --surface: #ffffff;
+
+  --border: #ddd0c8;
+  --accent: #a03025;
+  --accent2: #7a1520;
+  --gold: #8f721e;
+  --text: #2a1a10;
+  --muted: #7a6a60;
+  --empty: #ece5de;
+  --shadow: 0 4px 24px rgba(0,0,0,.1);
+  --danger: #c0392b;
+  --success: #1e8449;
+  --warning: #b45309;
+}
+
+/* ── Modern Theme (default) ──────────────────────────────────────────────── */
+html[data-theme="modern"] {
+  --bg: #0c0f14; --surface: #161b22; --border: #29313c;
+  --accent: #3dd6b0; --accent2: #22b896; --gold: #b7a8ff;
+  --text: #eef2f6; --muted: #98a4b3; --empty: #1e252e;
+  --shadow: 0 12px 32px rgba(0,0,0,.45);
+  --on-accent: #06251d;
+  --overlay: rgba(6,9,13,.7);
+  --radius: 20px;
+}
+html[data-theme="modern"].light {
+  --bg: #f4f6f9; --surface: #ffffff; --border: #dfe4ea;
+  --accent: #0a7562; --accent2: #075e4f; --gold: #5b46d6;
+  --text: #12181f; --muted: #5a6675; --empty: #e9edf2;
+  --shadow: 0 12px 32px rgba(18,24,31,.12);
+  --on-accent: #ffffff;
+  --overlay: rgba(18,24,31,.45);
+}
+
+/* ── Noir Theme ──────────────────────────────────────────────────────────── */
+html[data-theme="noir"] {
+  --bg: #110a0c; --surface: #1c1215; --border: #35282c;
+  --accent: #fb7185; --accent2: #f43f5e; --gold: #f5b14c;
+  --text: #f3eced; --muted: #b8a6aa; --empty: #241a1d;
+  --shadow: 0 4px 24px rgba(0,0,0,.5);
+  --on-accent: #1c0f13;
+  --radius: 18px;
+}
+html[data-theme="noir"].light {
+  --bg: #fefafa; --surface: #ffffff; --border: #e7d5d8;
+  --accent: #be123c; --accent2: #9f1239; --gold: #9a5b06;
+  --text: #1f1215; --muted: #6f5d61; --empty: #f5ecee;
+  --shadow: 0 4px 24px rgba(0,0,0,.1);
+  --on-accent: #ffffff;
+}
+html[data-theme="noir"]:not(.light) body {
+  background:
+    radial-gradient(ellipse 50% 42% at 22% -8%, color-mix(in srgb, var(--accent2) 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 45% 36% at 80% -10%, color-mix(in srgb, var(--gold) 14%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+html[data-theme="noir"] header {
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  box-shadow: none;
+}
+
+/* ── Vineyard Theme ──────────────────────────────────────────────────────── */
+html[data-theme="vineyard"] {
+  --bg: #0f1a12; --surface: #1a2a1e; --border: #3a5a3e;
+  --accent: #3a863d; --accent2: #2e7d32; --gold: #c9a84c;
+  --text: #e0f0e5; --muted: #7a9a80; --empty: #253525;
+  --shadow: 0 4px 24px rgba(0,0,0,.5);
+}
+html[data-theme="vineyard"].light {
+  --bg: #f0f5ef; --surface: #ffffff; --border: #c5d8c5;
+  --accent: #348538; --accent2: #2e7d32; --gold: #867624;
+  --text: #1a2a1a; --muted: #5d765d; --empty: #e0ece0;
+  --shadow: 0 4px 24px rgba(0,0,0,.1);
+}
+
+/* ── Champagne Theme ─────────────────────────────────────────────────────── */
+html[data-theme="champagne"] {
+  --bg: #1a1508; --surface: #2a2418; --border: #5a4a35;
+  --accent: #8c722a; --accent2: #6e5a21; --gold: #d4a843;
+  --text: #f0ebe0; --muted: #9a8a70; --empty: #352e20;
+  --shadow: 0 4px 24px rgba(0,0,0,.5);
+}
+html[data-theme="champagne"].light {
+  --bg: #faf8f0; --surface: #ffffff; --border: #e0d8c5;
+  --accent: #8e722b; --accent2: #806520; --gold: #8f721e;
+  --text: #2a2510; --muted: #7c715d; --empty: #f0ebe0;
+  --shadow: 0 4px 24px rgba(0,0,0,.1);
+}
+
+/* ── Slate Theme ─────────────────────────────────────────────────────────── */
+html[data-theme="slate"] {
+  --bg: #12151c; --surface: #1c2030; --border: #3a4058;
+  --accent: #4368f9; --accent2: #4263d8; --gold: #c9a84c;
+  --text: #dde0f0; --muted: #8088a4; --empty: #252838;
+  --shadow: 0 4px 24px rgba(0,0,0,.5);
+}
+html[data-theme="slate"].light {
+  --bg: #f0f2f8; --surface: #ffffff; --border: #c8cee0;
+  --accent: #4263d8; --accent2: #3050b8; --gold: #7a7a30;
+  --text: #1a1e30; --muted: #606880; --empty: #e2e5f0;
+  --shadow: 0 4px 24px rgba(0,0,0,.1);
+}
+
+/* ── Burgundy Theme ──────────────────────────────────────────────────────── */
+html[data-theme="burgundy"] {
+  --bg: #180a1c; --surface: #281525; --border: #58284e;
+  --accent: #ab47bc; --accent2: #8e24aa; --gold: #d4a843;
+  --text: #f0e0f2; --muted: #9a7a95; --empty: #301a30;
+  --shadow: 0 4px 24px rgba(0,0,0,.5);
+}
+html[data-theme="burgundy"].light {
+  --bg: #f8f0f8; --surface: #ffffff; --border: #ddc5dd;
+  --accent: #9c27b0; --accent2: #7b1fa2; --gold: #8a6a30;
+  --text: #2a1a2c; --muted: #7a6080; --empty: #ece0ee;
+  --shadow: 0 4px 24px rgba(0,0,0,.1);
+}
+
+/* ── Home Assistant Theme ────────────────────────────────────────────────── */
+html[data-theme="homeassistant"] {
+  --bg: #111111; --surface: #1c1c1c; --border: #3a3a3a;
+  --accent: #0080a6; --accent2: #006787; --gold: #ff9800;
+  --text: #e1e1e1; --muted: #9b9b9b; --empty: #282828;
+  --shadow: 0 4px 24px rgba(0,0,0,.5);
+}
+html[data-theme="homeassistant"].light {
+  --bg: #fafafa; --surface: #ffffff; --border: #cccccc;
+  --accent: #006787; --accent2: #004156; --gold: #c94e00;
+  --text: #141414; --muted: #5e5e5e; --empty: #e6e6e6;
+  --shadow: 0 4px 24px rgba(0,0,0,.1);
+}
+

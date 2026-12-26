@@ -13,3 +13,6 @@ wine-tracker-dev/.pytest_cache/
 
 # Local environment files (copy .env.example to .env)
 .env
+collection-tracker/app/data/
+collection-tracker/**/__pycache__/
+collection-tracker/.pytest_cache/

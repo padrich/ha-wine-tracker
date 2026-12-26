@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Collection Tracker</title>
+<link rel="icon" href="static/logo.png">
+<link rel="stylesheet" href="static/themes.css?v={{ version }}">
+<link rel="stylesheet" href="static/lucide.css?v={{ version }}">
+<link rel="stylesheet" href="static/app.css?v={{ version }}">
+<script>
+function applyTheme() {
+  var name = localStorage.getItem('ct-theme') || 'modern';
+  var mode = localStorage.getItem('ct-mode') || 'system';
+  var root = document.documentElement;
+  if (name === 'classic') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', name);
+  root.classList.toggle('light', mode === 'light' || (mode === 'system' && matchMedia('(prefers-color-scheme: light)').matches));
+}
+applyTheme();
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
+</script>
+</head>
+<body data-version="{{ version }}">
+<header id="header"></header>
+<main id="main"><div class="empty-state"><i class="lucide lucide-loader-circle lucide-spin"></i></div></main>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript>Diese App benötigt JavaScript.</noscript>
+<script src="static/app.js?v={{ version }}"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+configuration:
+  currency:
+    name: Währung
+    description: Kürzel, das vor Beträgen steht (z. B. CHF oder EUR).
+  ai_provider:
+    name: KI-Anbieter
+    description: >-
+      Optional. Damit füllt die App nach einem Foto die Felder aus. Für den
+      gewählten Anbieter brauchst du unten den passenden Schlüssel (bei Ollama
+      die Adresse). Modell leer lassen = Standardmodell.
