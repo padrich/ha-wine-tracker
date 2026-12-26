@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0
+
+- **New default theme "Modern"** - cool graphite and white surfaces, mint accent, violet highlights, rounder cards with larger photos, pill-shaped labels. No brown tones. The previous themes stay selectable in Settings; a theme you picked yourself is kept.
+
 ## 1.11.0
 
 - **Out-of-stock wines stay visible** - wines that drop to zero bottles no longer vanish from the cellar. They now show an "Empty" ribbon, and a new persistent "Show empty bottles" toggle in Settings remembers your choice across sessions (the existing quick-toggle in the filter bar still works as a temporary shortcut). Thanks @rogercrocha for the contribution.

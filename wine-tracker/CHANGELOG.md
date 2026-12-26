@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0
+
+- **New default theme "Modern"** - cool graphite and white surfaces, mint accent, violet highlights, rounder cards with larger photos, pill-shaped labels. No brown tones. The previous themes stay selectable in Settings; a theme you picked yourself is kept.
+
 ## 1.11.1
 
 - **Several label photos at once** - the AI recognition step now accepts multiple photos. They are analyzed one after another in a background queue on the server (long timeout for slow CPU-only models such as Ollama, two retries), so closing the browser no longer cancels them. Each result is checked automatically (name, vintage, wine type, alcohol) and is only saved after you accept it; results with warnings open in the form with the affected fields marked. A single photo still uses the direct analysis.

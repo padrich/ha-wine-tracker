@@ -12,9 +12,9 @@
 
 ## Overview
 
-Wine Tracker is a Flask app with classic server rendering and a hand-written CSS layer without a framework. The system rests on **10 core tokens** (`--bg --surface --border --accent --accent2 --gold --text --muted --empty --shadow`), fully defined in **7 themes x light/dark** (14 sets). On top of that come the theme-independent **wine type colors** (`--wine-*`), `--radius` and the **semantic tokens** (`--danger --success --warning --on-accent --overlay*`).
+Wine Tracker is a Flask app with classic server rendering and a hand-written CSS layer without a framework. The system rests on **10 core tokens** (`--bg --surface --border --accent --accent2 --gold --text --muted --empty --shadow`), fully defined in **8 themes x light/dark** (16 sets). On top of that come the theme-independent **wine type colors** (`--wine-*`), `--radius` and the **semantic tokens** (`--danger --success --warning --on-accent --overlay*`).
 
-- **Default theme is `noir`** (the landing page look: wine-dark canvas, rose accent, gold), default mode is `system` (prefers-color-scheme). Dark is the `:root` base, light is the class `html.light`, themes via `html[data-theme]` (classic has no attribute).
+- **Default theme is `modern`** (cool graphite canvas, mint accent, violet instead of gold; no brown tones). `noir` is the landing page look (wine-dark canvas, rose accent, gold), default mode is `system` (prefers-color-scheme). Dark is the `:root` base, light is the class `html.light`, themes via `html[data-theme]` (classic has no attribute).
 - **Font:** system stack (`-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`), no webfonts. `monospace` is reserved for technical identifiers (API keys, model IDs, Vivino IDs). Icons: Lucide, served locally as CSS masks from the generated `static/lucide.css` (`<i class="lucide lucide-<name>">`), coloured through `color` and sized through `font-size`. New icons are added to `scripts/build-icons.py`, which regenerates the file. Icons Lucide does not offer (the sparkling-wine flute, drawn on the Lucide grid, and the GitHub mark from Simple Icons) are SVG files in `scripts/icons/`.
 - **Surface logic:** `--bg` is the canvas, `--surface` carries cards/modals/panels, `--empty` marks empty states. Separation through 1px `--border` lines and surface changes; shadows only for real elevation.
 - **`--accent` is the action color** (primary buttons, active states, FAB, links), `--accent2` its darker hover step for surfaces. `--gold` is the accolade color for wine value (stars, prices, bottle badges) - an orange in the HA theme.
@@ -24,7 +24,7 @@ Wine Tracker is a Flask app with classic server rendering and a hand-written CSS
 
 1. **One token, one role.** Color, radius, shadow, spacing and duration come from the token/scale layer; code references the name, never an inline literal. What the scale does not provide is not invented but added here.
 2. **Every role has exactly one component.** There is ONE primary button, ONE secondary button, ONE input recipe, ONE popover recipe. Variants come from modifiers, not from new parallel classes.
-3. **14 sets or not at all.** Every color decision is made against all 7 themes x light/dark. A value that only works in dark mode gets a light/dark pair.
+3. **16 sets or not at all.** Every color decision is made against all 8 themes x light/dark. A value that only works in dark mode gets a light/dark pair.
 4. **Accent acts, gold accolades.** `--accent` marks actions and active states, `--gold` exclusively wine value. The two never swap roles.
 5. **AA is non-negotiable.** Text 4.5:1, UI components 3:1 - in every set. Where a theme color misses that, the color is adjusted or an `--on-accent` override is set; the threshold is never softened.
 6. **Touch first.** Hover is reinforcement, never the carrier of information; hover styles live behind `@media (hover: hover)`. `:active`, `:disabled` and `:focus-visible` are mandatory states of interactive components.
@@ -35,19 +35,21 @@ Wine Tracker is a Flask app with classic server rendering and a hand-written CSS
 {
   "$id": "design-tokens/wine-tracker",
   "meta": {
-    "defaultTheme": "noir",
+    "defaultTheme": "modern",
     "defaultMode": "system",
     "themeStrategy": ":root = dark base; html.light; html[data-theme=x]; classic = no attribute",
     "fontStrategy": "system stack, no webfonts; monospace only for technical identifiers"
   },
   "requirements": {
-    "darkMode": true,          // all 7 themes in light + dark
+    "darkMode": true,          // all 8 themes in light + dark
     "responsive": true,        // breakpoints below
     "a11y": "WCAG AA"          // 4.5:1 text, 3:1 UI, focus-visible mandatory
   },
   // 10 core tokens x 14 sets (theme: [dark, light])
   "themes": {
     "tokens": ["bg", "surface", "border", "accent", "accent2", "gold", "text", "muted", "empty"],
+    "modern":        { "dark": ["#0c0f14","#161b22","#29313c","#3dd6b0","#22b896","#b7a8ff","#eef2f6","#98a4b3","#1e252e"],
+                       "light": ["#f4f6f9","#ffffff","#dfe4ea","#0a7562","#075e4f","#5b46d6","#12181f","#5a6675","#e9edf2"] },
     "noir":          { "dark": ["#110a0c","#1c1215","#35282c","#fb7185","#f43f5e","#f5b14c","#f3eced","#b8a6aa","#241a1d"],
                        "light": ["#fefafa","#ffffff","#e7d5d8","#be123c","#9f1239","#9a5b06","#1f1215","#6f5d61","#f5ecee"] },
     "classic":       { "dark": ["#1a0a0f","#2a1520","#5a2a3a","#c0392b","#8b1a2a","#d4a843","#f0e0e5","#9b7b83","#3a2a30"],
@@ -72,7 +74,8 @@ Wine Tracker is a Flask app with classic server rendering and a hand-written CSS
     "success":  { "dark": "#27ae60", "light": "#1e8449" },
     "warning":  { "dark": "#e67e22", "light": "#b45309" },
     "onAccent": "#ffffff",            // target; themes whose accent misses AA adjust the accent (see migration)
-    "onAccentNoirDark": "#1c0f13",    // the only override: the rose accent of noir dark carries dark text
+    "onAccentNoirDark": "#1c0f13",    // the rose accent of noir dark carries dark text
+    "onAccentModernDark": "#06251d",  // the mint accent of modern dark carries dark text
     "onDanger": "#ffffff",            // text on --danger-fill, independent of the theme's --on-accent
     "overlay":        "rgba(0,0,0,.75)",   // modal scrim
     "overlayStrong":  "rgba(0,0,0,.92)",   // lightbox
@@ -86,7 +89,7 @@ Wine Tracker is a Flask app with classic server rendering and a hand-written CSS
     "fontSize":  [".65rem", ".7rem", ".75rem", ".8rem", ".85rem", ".9rem", ".95rem", "1rem", "1.1rem", "1.25rem", "1.5rem", "2rem"],
     "fontWeight": [400, 500, 600, 700],
     "spacing":   [".25rem", ".5rem", ".75rem", "1rem", "1.25rem", "1.5rem", "2rem", "2.5rem"],
-    "radius":    { "container": "12px", "containerNoir": "18px", "popover": "10px", "control": "8px", "item": "6px", "tag": "4px", "pill": "999px", "circle": "50%" },
+    "radius":    { "container": "12px", "containerNoir": "18px", "containerModern": "20px", "popover": "10px", "control": "8px", "item": "6px", "tag": "4px", "pill": "999px", "circle": "50%" },
     "controlHeight": { "bar": "56px", "control": "38px", "iconButton": "34px", "iconButtonMobile": "30px", "toggle": "24px" },
     "zIndex":    { "inCard": 2, "stickyHeader": 100, "tabBar": 140, "fabPopover": 150, "modal": 200, "dialogOnModal": 220, "lightbox": 300, "tooltip": 500, "dropdown": 1000, "toast": 9999, "modalDropdown": 10000 },
     "motionMs":  { "hoverColor": 150, "standard": 200, "layout": 250, "fade": 400 },
@@ -118,8 +121,9 @@ Wine Tracker is a Flask app with classic server rendering and a hand-written CSS
 
 - **Core tokens:** see the theme matrix above. `--accent2` is darker than `--accent` in all sets and serves as the **hover surface** for solid accent elements. As a hover **text color**, `--accent2` is forbidden in dark mode (too dark on dark ground, contrast down to 1.9:1) - hover text switches to `--text` or `--accent` instead.
 - **Semantics:** `--danger`/`--success`/`--warning` progressively replace the ~30 hardcoded `#e74c3c`/`#27ae60`/`#e67e22` spots; every usage automatically gains the light variant. Danger surfaces (delete button) use `--danger-fill`/`--danger-fill-hover` (dark-enough reds, identical in both modes) with `--on-danger` text.
-- **`--on-accent` per theme:** white in every set except noir dark, whose rose accent (`#fb7185`) misses 4.5:1 against white and therefore carries dark text (`#1c0f13`, 6.9:1 on `--accent`, 5.1:1 on `--accent2`). Everything that sits on a solid accent surface (text, icons, the knob of a checked toggle) uses `--on-accent`, never a literal `#fff`.
-- **Noir extras:** in dark mode the canvas carries two radial glows mixed from `--accent2` and `--gold`; the header is a glass bar (`--bg` at 80% + 16px blur, no shadow); the bottle/wine counters render as an `--accent` to `--gold` gradient text. These are the only theme-specific component rules.
+- **`--on-accent` per theme:** white in every set except modern dark (mint accent, dark text `#06251d`) and noir dark, whose rose accent (`#fb7185`) misses 4.5:1 against white and therefore carries dark text (`#1c0f13`, 6.9:1 on `--accent`, 5.1:1 on `--accent2`). Everything that sits on a solid accent surface (text, icons, the knob of a checked toggle) uses `--on-accent`, never a literal `#fff`.
+- **Modern extras:** the last section of `style.css` reshapes components for this theme only: glass header, pill navigation and chips, borderless cards with 200px photos, a pill instead of the diagonal type ribbon, 12px controls, 24px modals with a blurred scrim. Collection Tracker carries the same theme in `themes.css` and `app.css`.
+- **Noir extras:** in dark mode the canvas carries two radial glows mixed from `--accent2` and `--gold`; the header is a glass bar (`--bg` at 80% + 16px blur, no shadow); the bottle/wine counters render as an `--accent` to `--gold` gradient text. Apart from the modern extras these are the only theme-specific component rules.
 - **Hover tints:** `color-mix(in srgb, var(--accent) 10%, transparent)` is the standard tint for list/item hover. Black/white alpha tints are retired (they fail depending on mode; the nav still uses black alpha in dark mode - migration list).
 - **Overlays:** `--overlay` (modal), `--overlay-strong` (lightbox), `--overlay-soft` (dialog on top of a modal). No other scrim values.
 - **Wine type colors** (`--wine-*`) are data colors for ribbons, dots, charts - identical across all themes and never used for UI states. Ribbon text: `#333` on light types (white/rose/sparkling), otherwise `#fff`.
@@ -144,7 +148,7 @@ Wine Tracker is a Flask app with classic server rendering and a hand-written CSS
 
 | Step | Value | Usage |
 |---|---|---|
-| container | `var(--radius)` = 12px (noir: 18px) | cards, modals, panels, stat cards, chat composer |
+| container | `var(--radius)` = 12px (noir: 18px, modern: 20px) | cards, modals, panels, stat cards, chat composer |
 | popover | 10px | popovers, dropdown lists, tooltips, chat bubbles, accordion groups |
 | control | 8px | buttons, inputs, selects, toasts, nav hover surface, segments |
 | item | 6px | list row hover, small icon buttons in context, bar tracks |

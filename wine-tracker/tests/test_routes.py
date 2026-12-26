@@ -1698,7 +1698,7 @@ class TestDevAuth:
 class TestThemes:
     """The theme list in theme.js, the picker, the labels and the CSS stay in sync."""
 
-    THEME_FALLBACK = "localStorage.getItem('wine-theme-name')||'noir'"
+    THEME_FALLBACK = "localStorage.getItem('wine-theme-name')||'modern'"
 
     def _theme_keys(self, client):
         js = client.get("/static/theme.js").data.decode()
@@ -1709,7 +1709,7 @@ class TestThemes:
         page = client.get("/").data.decode()
         css = client.get("/static/style.css").data.decode()
         labels = json.loads(re.search(r"data-theme-labels='([^']+)'", page).group(1))
-        assert len(keys) == 7
+        assert len(keys) == 8
         for key in keys:
             assert f"setThemeName('{key}')" in page
             assert labels[key].strip()
@@ -1717,15 +1717,15 @@ class TestThemes:
                 assert f'html[data-theme="{key}"] {{' in css
                 assert f'html[data-theme="{key}"].light {{' in css
 
-    def test_noir_is_the_default_theme(self, client):
-        assert self._theme_keys(client)[0] == "noir"
+    def test_modern_is_the_default_theme(self, client):
+        assert self._theme_keys(client)[0] == "modern"
         js = client.get("/static/theme.js").data.decode()
         assert "|| 'homeassistant'" not in js
         for path in ("/", "/stats", "/timeline"):
             assert self.THEME_FALLBACK in client.get(path).data.decode()
 
     @patch("app.load_options")
-    def test_noir_is_the_default_theme_on_chat_page(self, mock_opts, client):
+    def test_modern_is_the_default_theme_on_chat_page(self, mock_opts, client):
         mock_opts.return_value = {
             "currency": "CHF", "language": "en",
             "ai_provider": "anthropic", "anthropic_api_key": "sk-test",
@@ -1733,7 +1733,7 @@ class TestThemes:
         }
         assert self.THEME_FALLBACK in client.get("/chat").data.decode()
 
-    def test_noir_is_the_default_theme_on_login_page(self, auth_client):
+    def test_modern_is_the_default_theme_on_login_page(self, auth_client):
         client = auth_client({"admin": ("secret", "admin")})
         assert self.THEME_FALLBACK in client.get("/login").data.decode()
 
